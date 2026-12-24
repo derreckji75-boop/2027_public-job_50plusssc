@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>활동처 지도</title>
+<style>
+:root{
+  --ink:#1b2430; --sub:#55606e; --line:#d5dbe2; --bg:#f3f5f7; --card:#fff;
+  --near:#2b5c8a; --pick:#c2410c; --pick-bg:#fff1e8; --home:#14532d;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:16px/1.5 Pretendard,"Malgun Gothic","맑은 고딕","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px}
+button:hover:not(:disabled){border-color:var(--near)}
+button:disabled{color:#98a2ae;cursor:default;background:#f1f3f5}
+:focus-visible{outline:3px solid #7fb0dd;outline-offset:1px}
+input[type=text],select{border:1px solid #aeb8c3;border-radius:8px;padding:8px 10px;background:#fff;min-width:0;width:100%}
+
+header{background:var(--card);border-bottom:1px solid var(--line);padding:10px 18px;display:flex;gap:4px 16px;align-items:baseline;flex-wrap:wrap}
+h1{font-size:20px;margin:0}
+header .meta{color:var(--sub);font-size:14px}
+#note{color:#8a3a0a;font-size:14px}
+
+main{flex:1;min-height:0;display:grid;grid-template-columns:430px 1fr}
+#side{background:var(--card);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.box{padding:12px 16px;border-bottom:1px solid var(--line)}
+.box label.t{display:block;font-weight:700;margin-bottom:6px}
+.row{display:flex;gap:8px}
+.row button{white-space:nowrap}
+.hint{font-size:13.5px;color:var(--sub);margin:6px 0 0}
+#cands{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+#cands:empty{display:none}
+#cands button{text-align:left;padding:7px 10px}
+#cands small{display:block;color:var(--sub)}
+#homeNow{margin-top:8px;font-weight:700;color:var(--home)}
+.filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px}
+#count{padding:8px 16px;font-size:14px;color:var(--sub);border-bottom:1px solid var(--line)}
+#list{overflow:auto;flex:1;margin:0;padding:0;list-style:none}
+#list li{border-bottom:1px solid var(--line)}
+#list label{display:grid;grid-template-columns:22px 1fr auto;gap:4px 10px;padding:11px 16px;cursor:pointer}
+#list label:hover{background:#f6f9fc}
+#list li.on label{background:var(--pick-bg)}
+#list input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--pick)}
+.nm{font-weight:700}
+.sm{font-size:14px;color:var(--sub)}
+.dist{font-weight:700;white-space:nowrap;text-align:right}
+.warn{color:#a21c1c;font-size:14px}
+.badge{display:inline-block;min-width:24px;padding:0 6px;border-radius:12px;color:#fff;background:var(--near);font-size:13.5px;font-weight:700;text-align:center;margin-right:6px}
+.badge.p{background:var(--pick)}
+
+#right{display:flex;flex-direction:column;min-width:0;min-height:0}
+#bar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:9px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.seg{display:flex}
+.seg button{border-radius:0}
+.seg button:first-child{border-radius:8px 0 0 8px}
+.seg button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#bar .sp{flex:1}
+#bar select{width:auto}
+#mapwrap{position:relative;flex:1;min-height:240px;overflow:hidden}
+body.printing #mapwrap{flex:none;width:1040px;height:360px}   /* 인쇄 직전, A4 가로 폭에 맞춰 지도를 다시 그린다 */
+#map{position:absolute;inset:0;background:#e6eaee}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;pointer-events:none;z-index:5}
+#msg div{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 20px;max-width:520px;white-space:pre-line;box-shadow:0 2px 10px #0002}
+#msg:empty{display:none}
+
+.pin{min-width:34px;height:34px;padding:0 8px;border-radius:17px;border:2px solid #fff;background:var(--near);color:#fff;font-weight:700;font-size:15px;line-height:30px;text-align:center;box-shadow:0 1px 5px #0007;white-space:nowrap}
+.pin:hover:not(:disabled){border-color:#fff}
+.pin.p{background:var(--pick)}
+.pin.h{background:var(--home);cursor:default}
+.pop{position:absolute;left:12px;top:12px;z-index:200;width:300px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);overflow:auto;background:#fff;border:1px solid #9aa5b1;border-radius:10px;padding:10px 12px;box-shadow:0 4px 16px #0004;font-size:15px;white-space:normal;text-align:left}
+.pop label{display:grid;grid-template-columns:20px 1fr;gap:8px;padding:6px 0;cursor:pointer}
+.pop label+label{border-top:1px solid var(--line)}
+.pop input{width:18px;height:18px;margin-top:3px;accent-color:var(--pick)}
+.pop .x{float:right;padding:0 8px;margin:-2px -4px 0 6px}
+
+#cmp{background:var(--card);border-top:2px solid var(--pick);max-height:38%;overflow:auto}
+#cmp[hidden]{display:none}
+#cmp table{border-collapse:collapse;width:100%;font-size:14.5px}
+#cmp th,#cmp td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+#cmp th{position:sticky;top:0;background:#fbf4ef;white-space:nowrap;z-index:1}
+#cmp td:nth-child(2){min-width:150px}
+#cmp td:nth-child(3){min-width:112px}
+#cmp td.pre{white-space:pre-line;min-width:120px}
+#cmp td .badge{margin:0}
+#cmp a{color:var(--near);white-space:nowrap}
+#cmp td button{white-space:nowrap;padding:2px 8px;font-size:14px}
+footer{background:var(--card);border-top:1px solid var(--line);padding:6px 16px;font-size:13px;color:var(--sub)}
+footer button{border:0;background:none;padding:0 4px;text-decoration:underline;font-size:13px;color:var(--sub)}
+#check{position:fixed;inset:6% 12%;background:#fff;border:1px solid #9aa5b1;border-radius:12px;padding:18px 22px;overflow:auto;z-index:50;box-shadow:0 8px 40px #0005}
+#check[hidden]{display:none}
+#check pre{white-space:pre-wrap;font:inherit}
+.printonly{display:none}
+
+@media (max-width:900px){
+  body{height:auto;display:block}
+  main{display:block}
+  #side{border-right:0}
+  #list{max-height:46vh}
+  #mapwrap{height:60vh}
+  #cmp{max-height:none}
+}
+@media print{
+  @page{size:A4 landscape;margin:10mm}
+  html,body{height:auto}
+  body{display:block;background:#fff;font-size:11pt}
+  #side,#bar,footer,.pop,.noprint,#msg,#check{display:none!important}
+  main,#right{display:block}
+  header{border:0;padding:0 0 6px}
+  #mapwrap,body.printing #mapwrap{width:1040px;height:360px;border:1px solid #999}
+  #cmp{max-height:none;overflow:visible;border:0;margin-top:6px}
+  #cmp table{font-size:9.5pt}
+  #cmp th{position:static}
+  #cmp tr{break-inside:avoid}
+  .printonly{display:block;font-size:9.5pt;color:#333}
+  *{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>활동처 지도</h1>
+  <span class="meta" id="notice"></span>
+  <span id="note"></span>
+</header>
+<main>
+  <section id="side" aria-label="활동처 찾기">
+    <form class="box" id="homeForm" autocomplete="off">
+      <label class="t" for="home">집 근처 동 또는 역 (선택)</label>
+      <div class="row">
+        <input type="text" id="home" placeholder="예: 대림동, 신도림역">
+        <button type="submit">위치 찾기</button>
+      </div>
+      <div id="cands"></div>
+      <div id="homeNow"></div>
+      <p class="hint">상세 주소는 적지 마세요. 입력한 말은 위치를 찾기 위해 카카오로 전송되며, 이 페이지에는 저장되지 않습니다.</p>
+    </form>
+    <div class="box">
+      <div class="filters">
+        <select id="fField" aria-label="사업분야"></select>
+        <select id="fGu" aria-label="자치구"></select>
+        <select id="fRegion" aria-label="권역"></select>
+      </div>
+      <input type="text" id="q" aria-label="활동처 검색" placeholder="활동처명, 주소, 활동내용 검색">
+    </div>
+    <div id="count" aria-live="polite"></div>
+    <ul id="list"></ul>
+  </section>
+  <section id="right" aria-label="지도와 비교표">
+    <div id="bar">
+      <div class="seg" role="group" aria-label="지도에 표시할 활동처">
+        <button type="button" id="mNear">가까운 곳 모두</button>
+        <button type="button" id="mPick">고른 곳만</button>
+      </div>
+      <label>가까운 순 <select id="topN"><option>10</option><option>20</option><option>30</option></select>곳</label>
+      <span class="sp"></span>
+      <button type="button" id="print">비교표 인쇄</button>
+      <button type="button" id="reset">처음부터 (다음 내담자)</button>
+    </div>
+    <div id="mapwrap"><div id="map"></div><div id="msg"></div></div>
+    <div id="cmp" hidden></div>
+    <p class="printonly" id="printNote"></p>
+  </section>
+</main>
+<footer>거리는 직선거리입니다. 실제 이동 시간은 길찾기로 확인해 주세요. <button type="button" id="runCheck">주소 점검(관리자용)</button></footer>
+<div id="check" hidden><button type="button" id="closeCheck" style="float:right">닫기</button><h2 style="margin-top:0">주소 점검</h2><pre id="checkOut"></pre></div>
+
+<script src="config.js"></script>
+<script>
+"use strict";
+/* ───────── 상태: 모두 메모리에만 있고, 새로고침하면 사라진다 ───────── */
+const $ = id => document.getElementById(id);
+let ITEMS = [];               // 활동처 전체
+let picked = [];              // 고른 활동처 id (고른 순서대로)
+let home = null;              // {label, lat, lng}
+let mode = "pick";            // "near" 가까운 곳 모두 | "pick" 고른 곳만
+let map = null, geocoder = null, places = null;
+let overlays = [], popup = null, popupGroup = [], drawToken = 0;
+const coord = new Map();      // 주소 -> Promise<{lat,lng} | {bad:이유}>
+const known = new Map();      // 주소 -> 결과 (화면 표시용)
+
+/* 화면 요소 만들기. 글자는 항상 text로 넣어 자료 안의 특수문자가 코드로 해석되지 않게 한다 */
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v);
+  e.append(...kids.filter(k => k !== null && k !== ""));
+  return e;
+}
+const byId = id => ITEMS.find(a => a.id === id);
+const applyNo = a => `${a.region} ${a.program === "권역사업" ? "" : a.program + " "}${a.no}번`;
+
+/* ───────── 주소 -> 위치 ───────── */
+// 카카오 정책상 좌표를 파일로 저장하지 않고 필요할 때 조회한다. 같은 주소는 한 번만 묻는다.
+let running = 0; const waiting = [];
+async function slot(fn) {                       // 한꺼번에 최대 6건만 조회
+  if (running >= 6) await new Promise(r => waiting.push(r));
+  running++;
+  try { return await fn(); } finally { running--; waiting.shift()?.(); }
+}
+const ask = addr => new Promise(done => {
+  const timer = setTimeout(() => done([null, "ERROR"]), 8000);
+  geocoder.addressSearch(addr, (res, status) => { clearTimeout(timer); done([res, status]); });
+});
+function locate(a) {
+  if (!coord.has(a.address)) coord.set(a.address, slot(async () => {
+    let [res, st] = await ask(a.address);
+    if (st === "ERROR") [res, st] = await ask(a.address);        // 일시 오류는 한 번 더
+    let out;
+    if (st === "ERROR") { coord.delete(a.address); out = { bad: "조회 오류" }; }
+    else if (st !== "OK" || !res.length) out = { bad: "주소를 찾지 못함" };
+    else {
+      const r = res[0], info = r.road_address || r.address || {};
+      if (!/_ADDR$/.test(r.address_type || "")) out = { bad: "건물 위치까지 찾지 못함" };
+      else if (info.region_2depth_name && !info.region_2depth_name.includes(a.gu)) out = { bad: `다른 구(${info.region_2depth_name})로 나옴` };
+      else out = { lat: +r.y, lng: +r.x };
+    }
+    known.set(a.address, out);
+    return out;
+  }));
+  return coord.get(a.address);
+}
+function km(a) {                                 // 집에서의 직선거리
+  const p = known.get(a.address);
+  if (!home || !p || p.bad) return null;
+  const rad = Math.PI / 180, dy = (p.lat - home.lat) * rad, dx = (p.lng - home.lng) * rad;
+  const h = Math.sin(dy / 2) ** 2 + Math.cos(home.lat * rad) * Math.cos(p.lat * rad) * Math.sin(dx / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+const kmText = d => d === null ? "" : d < 1 ? `${Math.round(d * 100) * 10}m` : `${d.toFixed(1)}km`;
+const byDistance = (x, y) => (km(x) ?? 1e9) - (km(y) ?? 1e9);
+
+/* ───────── 목록 ───────── */
+function filtered() {
+  const f = $("fField").value, g = $("fGu").value, r = $("fRegion").value;
+  const words = $("q").value.trim().split(/\s+/).filter(Boolean);
+  return ITEMS.filter(a => (!f || a.field === f) && (!g || a.gu === g) && (!r || a.region === r) &&
+    words.every(w => (a.name + a.address + a.extra + a.role + a.field).includes(w)));
+}
+const pickedItems = () => { const p = picked.map(byId); return home ? p.sort(byDistance) : p; };
+
+function toggle(id, on) {
+  picked = picked.filter(x => x !== id);
+  if (on) picked.push(id);
+  refresh(mode === "pick");                      // 가까운 곳을 보는 중에는 지도 화면을 움직이지 않는다
+}
+
+function drawList(rows, nearNo, pickNo, busy) {
+  const top = $("list").scrollTop;
+  $("list").replaceChildren(...rows.map(a => {
+    const on = picked.includes(a.id), bad = known.get(a.address)?.bad;
+    const box = el("input", { type: "checkbox", checked: on, onchange: e => toggle(a.id, e.target.checked) });
+    box.dataset.id = a.id;
+    const badge = pickNo.has(a.id) ? el("span", { className: "badge p" }, String(pickNo.get(a.id)))
+      : nearNo.has(a.id) ? el("span", { className: "badge" }, String(nearNo.get(a.id))) : "";
+    return el("li", { className: on ? "on" : "" }, el("label", {}, box,
+      el("div", {}, el("div", { className: "nm" }, badge, a.name),
+        el("div", { className: "sm" }, `${a.field} · ${applyNo(a)} · 모집 ${a.count ?? "?"}명`),
+        el("div", { className: "sm" }, a.address.replace("서울 ", "") + (a.extra ? `, ${a.extra}` : "")),
+        bad ? el("div", { className: "warn" }, `지도 표시 불가: ${bad}`) : ""),
+      el("span", { className: "dist" }, kmText(km(a)))));
+  }));
+  $("list").scrollTop = top;
+  $("count").textContent = `활동처 ${rows.length}건` + (home ? ", 가까운 순" : "") + ` · 고른 곳 ${picked.length}건` + (busy ? " · 위치 확인 중…" : "");
+}
+
+/* ───────── 지도 ───────── */
+const LL = p => new kakao.maps.LatLng(p.lat, p.lng);
+function clearMap() { overlays.forEach(o => o.setMap(null)); overlays = []; }
+function closePopup() { popup?.remove(); popup = null; }
+function put(pos, content, z) {
+  const o = new kakao.maps.CustomOverlay({ position: LL(pos), content, zIndex: z, clickable: true });
+  o.setMap(map); return o;
+}
+function openPopup(group) {                      // 핀이 가장자리에 있어도 잘리지 않게 지도 왼쪽 위에 고정
+  closePopup();
+  popupGroup = group;
+  popup = el("div", { className: "pop" },
+    el("button", { type: "button", className: "x", onclick: closePopup, ariaLabel: "닫기" }, "×"),
+    ...group.map(a => el("label", {},
+      el("input", { type: "checkbox", checked: picked.includes(a.id), onchange: e => toggle(a.id, e.target.checked) }),
+      el("span", {}, el("b", {}, a.name), el("div", { className: "sm" }, `${a.field} · ${applyNo(a)}`),
+        el("div", { className: "sm" }, a.address.replace("서울 ", "") + (a.extra ? `, ${a.extra}` : ""))))));
+  $("mapwrap").append(popup);
+}
+function drawPins(items, nearNo, pickNo, fit) {
+  clearMap();
+  const groups = new Map();                      // 같은 건물은 핀 하나로 묶는다
+  for (const a of items) {
+    const p = known.get(a.address);
+    if (!p || p.bad) continue;
+    const key = p.lat.toFixed(5) + "," + p.lng.toFixed(5);
+    groups.has(key) ? groups.get(key).list.push(a) : groups.set(key, { p, list: [a] });
+  }
+  const bounds = new kakao.maps.LatLngBounds();
+  for (const { p, list } of groups.values()) {
+    const chosen = list.filter(a => pickNo.has(a.id)), hot = chosen.length > 0;
+    const nums = (hot ? chosen.map(a => pickNo.get(a.id)) : list.map(a => nearNo.get(a.id))).sort((x, y) => x - y);
+    const text = nums.length <= 3 ? nums.join("·") : `${nums[0]} 외 ${nums.length - 1}`;
+    const pin = el("button", { type: "button", className: "pin" + (hot ? " p" : ""), title: list.map(a => a.name).join("\n"),
+      onclick: () => openPopup(list) }, text);
+    overlays.push(put(p, pin, hot ? 20 : 10));
+    bounds.extend(LL(p));
+  }
+  if (home) { overlays.push(put(home, el("div", { className: "pin h" }, "집 근처"), 30)); bounds.extend(LL(home)); }
+  if (popup) openPopup(popupGroup);              // 열려 있던 정보창은 체크 상태만 새로 맞춘다
+  if (fit && (groups.size || home)) {
+    if (groups.size + (home ? 1 : 0) === 1) { map.setCenter(home ? LL(home) : LL([...groups.values()][0].p)); map.setLevel(4); }
+    else map.setBounds(bounds, 50, 50, 50, 50);
+  }
+}
+
+/* ───────── 비교표 ───────── */
+function drawTable(rows) {
+  $("cmp").hidden = !rows.length;
+  if (!rows.length) return $("cmp").replaceChildren();
+  const heads = ["", "활동처", "지원할 때 번호", ...(home ? ["직선거리"] : []), "활동시간", "활동내용", "우대, 필수"];
+  $("cmp").replaceChildren(el("table", {},
+    el("thead", {}, el("tr", {}, ...heads.map(h => el("th", {}, h)), el("th", { className: "noprint" }, "길찾기"), el("th", { className: "noprint" }, ""))),
+    el("tbody", {}, ...rows.map((a, i) => {
+      const p = known.get(a.address), ok = p && !p.bad, nm = s => encodeURIComponent(s.replace(/[,/]/g, " "));
+      const to = ok && `${nm(a.name)},${p.lat},${p.lng}`;
+      const url = !ok ? "https://map.kakao.com/?q=" + encodeURIComponent(a.address)
+        : home ? `https://map.kakao.com/link/by/traffic/${nm(home.label)},${home.lat},${home.lng}/${to}`
+        : `https://map.kakao.com/link/to/${to}`;
+      return el("tr", {},
+        el("td", {}, el("span", { className: "badge p" }, String(i + 1))),
+        el("td", {}, el("b", {}, a.name), el("div", { className: "sm" }, a.address + (a.extra ? `, ${a.extra}` : "")),
+          p?.bad ? el("div", { className: "warn" }, `지도 표시 불가: ${p.bad}`) : ""),
+        el("td", {}, applyNo(a), el("div", { className: "sm" }, `${a.field}, ${a.count ?? "?"}명`)),
+        ...(home ? [el("td", {}, kmText(km(a)) || "확인 불가")] : []),
+        el("td", { className: "pre" }, a.time), el("td", { className: "pre" }, a.role),
+        el("td", { className: "pre" }, [a.pref && "우대: " + a.pref, a.req && "필수: " + a.req].filter(Boolean).join("\n") || "없음"),
+        el("td", { className: "noprint" }, el("a", { href: url, target: "_blank", rel: "noopener noreferrer" }, ok ? (home ? "대중교통" : "길찾기") : "지도 검색")),
+        el("td", { className: "noprint" }, el("button", { type: "button", onclick: () => toggle(a.id, false) }, "빼기")));
+    }))));
+}
+
+/* ───────── 전체 다시 그리기 ───────── */
+async function refresh(fit = true) {
+  const token = ++drawToken;
+  if (mode === "near" && !home) mode = "pick";
+  $("mNear").disabled = !home;
+  $("topN").disabled = mode !== "near";
+  $("mNear").setAttribute("aria-pressed", mode === "near");
+  $("mPick").setAttribute("aria-pressed", mode === "pick");
+  $("print").disabled = !picked.length;
+
+  let rows = filtered();
+  const paint = busy => {
+    const sel = pickedItems(), pickNo = new Map(sel.map((a, i) => [a.id, i + 1]));
+    if (home) rows = [...rows].sort(byDistance);
+    const near = mode === "near" ? rows.filter(a => km(a) !== null).slice(0, +$("topN").value) : [];
+    const nearNo = new Map(near.map((a, i) => [a.id, i + 1]));
+    drawList(rows, busy ? new Map() : nearNo, pickNo, busy);
+    drawTable(sel);
+    if (map && !busy) drawPins([...new Set([...near, ...sel])], nearNo, pickNo, fit);
+  };
+  if (!map) return paint(false);
+
+  const need = [...(home ? rows : []), ...picked.map(byId)];
+  if (need.some(a => !known.has(a.address))) paint(true);
+  await Promise.all(need.map(locate));
+  if (token !== drawToken) return;               // 그 사이 다른 조작이 있었으면 이 결과는 버린다
+  paint(false);
+  $("msg").replaceChildren(...(home || picked.length ? [] : [el("div", {}, "왼쪽에서 집 근처 동이나 역을 입력하거나,\n목록에서 활동처를 체크하면 지도에 표시됩니다.")]));
+}
+
+/* ───────── 집 근처 위치 ───────── */
+async function findHome(e) {
+  e.preventDefault();
+  const q = $("home").value.trim();
+  if (!q) return;
+  if (!map) return $("cands").replaceChildren(el("span", { className: "warn" }, "지도가 준비되지 않아 위치를 찾을 수 없습니다."));
+  $("cands").replaceChildren("찾는 중…");
+  const area = s => /^(서울|경기|인천)/.test(s);
+  const [adr, plc] = await Promise.all([
+    new Promise(r => geocoder.addressSearch(q, (d, s) => r(s === "OK" ? d : []))),
+    new Promise(r => places.keywordSearch(q, (d, s) => r(s === "OK" ? d : []), { size: 15 }))
+  ]);
+  const stations = plc.filter(p => p.category_group_code === "SW8");
+  const spots = stations.length ? stations : plc.slice(0, 3);   // 역이 있으면 역만, 없으면 장소 3곳
+  const seen = new Set();
+  const list = [...adr.map(d => ({ label: d.address_name, sub: "동네", lat: +d.y, lng: +d.x })),
+    ...spots.map(p => ({ label: p.place_name, sub: p.address_name, lat: +p.y, lng: +p.x }))]
+    .filter(c => area(c.sub === "동네" ? c.label : c.sub))
+    .filter(c => !seen.has(c.label) && seen.add(c.label)).slice(0, 6);
+  if (!list.length) return $("cands").replaceChildren(el("span", { className: "warn" }, "서울, 경기, 인천에서 찾지 못했습니다. 동이나 역 이름으로 다시 입력해 주세요."));
+  if (list.length === 1) return setHome(list[0]);
+  $("cands").replaceChildren(el("b", {}, "어느 곳인가요?"), ...list.map(c =>
+    el("button", { type: "button", onclick: () => setHome(c) }, c.label, el("small", {}, c.sub))));
+}
+function setHome(c) {
+  home = c; mode = "near"; closePopup();
+  $("cands").replaceChildren();
+  $("homeNow").textContent = "기준 위치: " + c.label;
+  refresh();
+}
+
+/* ───────── 주소 점검(관리자용): 새 공고를 올린 뒤 한 번 눌러 확인한다 ───────── */
+async function runCheck() {
+  $("check").hidden = false;
+  if (!map) return $("checkOut").textContent = "지도가 연결된 뒤에 점검할 수 있습니다.";
+  $("checkOut").textContent = "점검 중입니다…";
+  await Promise.all(ITEMS.map(locate));
+  const bad = ITEMS.filter(a => known.get(a.address)?.bad);
+  $("checkOut").textContent = `전체 ${ITEMS.length}건 중 ${ITEMS.length - bad.length}건의 위치를 찾았습니다.\n\n` +
+    (bad.length ? "아래 활동처는 address_fixes.csv에 올바른 주소를 추가해 주세요.\n\n" +
+      bad.map(a => `${applyNo(a)} | ${a.name} | ${a.address} | ${known.get(a.address).bad}`).join("\n") : "고칠 주소가 없습니다.");
+}
+
+/* ───────── 시작 ───────── */
+function options(sel, title, values) {
+  sel.replaceChildren(el("option", { value: "" }, title), ...[...new Set(values)].map(v => el("option", { value: v }, v)));
+}
+function loadKakao() {
+  return new Promise((ok, no) => {
+    if (!CONFIG.KAKAO_JS_KEY.trim()) return no("카카오 키가 아직 없습니다.\nconfig.js에 JavaScript 키를 넣으면 지도가 나타납니다.\n\n목록 검색과 비교표는 지금도 쓸 수 있습니다.");
+    const fail = `지도를 불러오지 못했습니다. 아래를 확인해 주세요.\n\n1. JavaScript 키가 맞는지 (REST API 키가 아님)\n2. JavaScript SDK 도메인에 ${location.origin} 이 등록됐는지\n3. 카카오맵 사용 설정이 ON인지`;
+    const timer = setTimeout(() => no(fail), 15000);
+    document.head.append(el("script", {
+      src: `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(CONFIG.KAKAO_JS_KEY.trim())}&libraries=services&autoload=false`,
+      onerror: () => { clearTimeout(timer); no(fail); },
+      onload: () => window.kakao?.maps ? kakao.maps.load(() => { clearTimeout(timer); ok(); }) : (clearTimeout(timer), no(fail))
+    }));
+  });
+}
+async function start() {
+  $("notice").textContent = `${CONFIG.NOTICE_TITLE} · ${CONFIG.NOTICE_DATE}`;
+  $("note").textContent = CONFIG.NOTICE_NOTE;
+  $("printNote").textContent = `거리는 직선거리입니다. ${CONFIG.NOTICE_NOTE}`;
+  try {
+    const r = await fetch("activities.json", { cache: "no-cache" });
+    if (!r.ok) throw 0;
+    ITEMS = await r.json();
+  } catch { return $("msg").replaceChildren(el("div", {}, "활동처 자료(activities.json)를 읽지 못했습니다.\n이 페이지는 파일을 더블클릭하지 말고 웹 주소로 열어야 합니다.")); }
+  options($("fField"), "분야 전체", ITEMS.map(a => a.field));
+  options($("fGu"), "자치구 전체", ITEMS.map(a => a.gu).sort((x, y) => x.localeCompare(y, "ko")));
+  options($("fRegion"), "권역 전체", ITEMS.map(a => a.region));
+
+  $("homeForm").onsubmit = findHome;
+  for (const id of ["fField", "fGu", "fRegion", "topN"]) $(id).onchange = () => refresh();
+  let t; $("q").oninput = () => { clearTimeout(t); t = setTimeout(() => refresh(), 350); };
+  $("mNear").onclick = () => { mode = "near"; closePopup(); refresh(); };
+  $("mPick").onclick = () => { mode = "pick"; closePopup(); refresh(); };
+  $("reset").onclick = () => location.reload();
+  $("runCheck").onclick = runCheck;
+  $("closeCheck").onclick = () => $("check").hidden = true;
+  $("print").onclick = async () => {             // 표의 번호와 지도 번호가 같도록 '고른 곳만'으로 바꿔 인쇄
+    mode = "pick";
+    document.body.classList.add("printing");
+    map?.relayout();
+    await refresh();
+    setTimeout(() => { print(); document.body.classList.remove("printing"); map?.relayout(); refresh(); }, 900);
+  };
+  refresh();
+  try {
+    await loadKakao();
+    map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(37.5446, 126.986), level: 9 });
+    map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+    geocoder = new kakao.maps.services.Geocoder();
+    places = new kakao.maps.services.Places();
+    // 비교표가 생기거나 인쇄할 때 지도 칸 크기가 바뀌므로 다시 맞춘다
+    new ResizeObserver(() => map.relayout()).observe($("map"));
+    refresh();
+  } catch (m) { map = null; $("msg").replaceChildren(el("div", {}, typeof m === "string" ? m : "지도를 준비하는 중 오류가 났습니다. 새로고침해 주세요.")); }
+}
+start();
+</script>
+</body>
+</html>
